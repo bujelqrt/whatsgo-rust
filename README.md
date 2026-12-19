@@ -36,7 +36,7 @@ Lokal (butuh JDK 17, Android SDK 35 + NDK 26, Rust):
 
 ```bash
 cd rust-engine
-cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
+cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
 cd ..
 ./gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
