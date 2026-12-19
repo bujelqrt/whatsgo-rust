@@ -10,8 +10,8 @@ use jni::JNIEnv;
 
 use whatsapp_rust::http::UreqHttpClient;
 use whatsapp_rust::pair_code::PairCodeOptions;
+use whatsapp_rust::prelude::*;
 use whatsapp_rust::transport::TokioWebSocketTransportFactory;
-use whatsapp_rust::{Client, Jid, SqliteStore, TokioRuntime};
 
 static VM: OnceLock<jni::JavaVM> = OnceLock::new();
 static CALLBACK: Mutex<Option<GlobalRef>> = Mutex::new(None);
@@ -21,7 +21,8 @@ static RUNTIME: OnceLock<tokio::runtime::Handle> = OnceLock::new();
 fn emit_str(method: &str, value: &str) {
     let Some(vm) = VM.get() else { return };
     let Ok(mut env) = vm.attach_current_thread() else { return };
-    let Some(cb) = CALLBACK.lock().unwrap().as_ref() else { return };
+    let guard = CALLBACK.lock().unwrap();
+    let Some(cb) = guard.as_ref() else { return };
     let Ok(jstr) = env.new_string(value) else { return };
     if let Ok(obj) = env.new_local_ref(cb.as_obj()) {
         let _ = env.call_method(
@@ -36,7 +37,8 @@ fn emit_str(method: &str, value: &str) {
 fn emit_connected() {
     let Some(vm) = VM.get() else { return };
     let Ok(mut env) = vm.attach_current_thread() else { return };
-    let Some(cb) = CALLBACK.lock().unwrap().as_ref() else { return };
+    let guard = CALLBACK.lock().unwrap();
+    let Some(cb) = guard.as_ref() else { return };
     if let Ok(obj) = env.new_local_ref(cb.as_obj()) {
         let _ = env.call_method(obj, "onConnected", "()V", &[]);
     }
@@ -45,7 +47,8 @@ fn emit_connected() {
 fn emit_message(chat: &str, sender: &str, text: &str, from_me: bool) {
     let Some(vm) = VM.get() else { return };
     let Ok(mut env) = vm.attach_current_thread() else { return };
-    let Some(cb) = CALLBACK.lock().unwrap().as_ref() else { return };
+    let guard = CALLBACK.lock().unwrap();
+    let Some(cb) = guard.as_ref() else { return };
     let (Ok(c), Ok(s), Ok(t)) = (
         env.new_string(chat),
         env.new_string(sender),
@@ -108,7 +111,7 @@ pub extern "system" fn Java_com_whatsgo_rust_NativeEngine_nativeStart(
                 }
             };
 
-            let mut builder = whatsapp_rust::Bot::builder()
+            let mut builder = Bot::builder()
                 .with_backend(backend)
                 .with_transport_factory(TokioWebSocketTransportFactory::new())
                 .with_http_client(UreqHttpClient::new())
@@ -131,7 +134,7 @@ pub extern "system" fn Java_com_whatsgo_rust_NativeEngine_nativeStart(
                 .on_qr_code(|code, _timeout| async move {
                     emit_str("onQr", &code);
                 })
-                .on_connected(|| async move {
+                .on_connected(|_| async move {
                     emit_connected();
                 })
                 .on_message(|ctx| async move {
