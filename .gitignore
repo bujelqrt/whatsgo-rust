@@ -1,0 +1,6 @@
+.gradle/
+app/build/
+app/src/main/jniLibs/
+rust-engine/target/
+local.properties
+*.apk
